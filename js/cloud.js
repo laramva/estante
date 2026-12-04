@@ -139,10 +139,10 @@ export function cleanupOnce() {
 async function cleanupBlobs(keep) {
   const { d } = fb;
   const names = new Set(Object.keys((await d.get(path('blobIndex'))).val() || {}));
-  // Uma vez por aparelho: procura sobras antigas que não estão no índice (listagem "rasa", só os nomes)
+  // Uma vez por semana em cada aparelho: procura sobras que não estão no índice (listagem "rasa", só os nomes)
   const flag = 'estante-blobs-limpos-' + current.uid;
   let deep = false;
-  try { deep = !localStorage.getItem(flag); } catch {}
+  try { const last = +localStorage.getItem(flag) || 0; deep = Date.now() - last > 7 * 864e5; } catch {}
   if (deep) {
     const token = await fb.auth.currentUser.getIdToken();
     const r = await fetch(firebaseConfig.databaseURL + '/users/' + current.uid + '/blobs.json?shallow=true&auth=' + encodeURIComponent(token));
@@ -155,7 +155,7 @@ async function cleanupBlobs(keep) {
   // Só apaga versões anteriores à atual: a de outro aparelho que esteja gravando agora tem número maior
   for (const k of names) if (meta && parseInt(k, 10) < meta.rev) { del['blobs/' + k] = null; del['blobIndex/' + k] = null; }
   if (Object.keys(del).length) await d.update(path(''), del);
-  if (deep) try { localStorage.setItem(flag, '1'); } catch {}
+  if (deep) try { localStorage.setItem(flag, String(Date.now())); } catch {}
 }
 
 // "Aparelhos conectados": cada aparelho registra quando sincronizou pela última vez (poucos bytes)
